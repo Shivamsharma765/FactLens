@@ -98,7 +98,7 @@ FactLens is configured for instant deployment across multiple cloud platforms:
 ### 1. Deploy on Render (Recommended • Free Web Service)
 1. Fork or push this repository to GitHub.
 2. Sign in to [Render](https://render.com) and click **New > Web Service**.
-3. Select your `Fake-News-Detector` / `FactLens` repository.
+3. Select your `FactLens` repository.
 4. Render will auto-detect `render.yaml` or you can enter:
    - **Build Command**: `pip install -r requirements.txt`
    - **Start Command**: `python server.py`
@@ -125,7 +125,7 @@ Access at `http://localhost:5000`.
 ## 📁 Directory Structure
 
 ```
-Fake-News-Detector/
+FactLens/
 ├── dataset/
 │   ├── Fake.csv           # 23,481 fake news articles
 │   └── True.csv           # 21,417 true news articles
