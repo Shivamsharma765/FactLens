@@ -1,7 +1,5 @@
 {
   "version": 2,
-  "framework": null,
-  "outputDirectory": "public",
   "functions": {
     "api/**/*.py": {
       "excludeFiles": "{dataset/**,models.pkl,*.ipynb,frontend/**,app.py,server.py,build_cached_models.py,train_and_predict.py}"
@@ -9,15 +7,39 @@
   },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/index.py"
+      "source": "/",
+      "destination": "/api/index.py?asset=index.html"
     },
     {
-      "source": "/predict",
-      "destination": "/api/index.py"
+      "source": "/index.html",
+      "destination": "/api/index.py?asset=index.html"
+    },
+    {
+      "source": "/style.css",
+      "destination": "/api/index.py?asset=style.css"
+    },
+    {
+      "source": "/app.js",
+      "destination": "/api/index.py?asset=app.js"
+    },
+    {
+      "source": "/api/health",
+      "destination": "/api/index.py?route=health"
     },
     {
       "source": "/health",
+      "destination": "/api/index.py?route=health"
+    },
+    {
+      "source": "/api/predict",
+      "destination": "/api/index.py?route=predict"
+    },
+    {
+      "source": "/predict",
+      "destination": "/api/index.py?route=predict"
+    },
+    {
+      "source": "/api/(.*)",
       "destination": "/api/index.py"
     }
   ]

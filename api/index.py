@@ -1,5 +1,6 @@
 # FactLens - Vercel Serverless Function API Entrypoint
 from http.server import BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs
 import json
 import os
 import sys
@@ -12,6 +13,12 @@ for p in [api_dir, parent_dir]:
         sys.path.insert(0, p)
 
 from live_verifier import verify_news_live
+
+PUBLIC_ASSETS = {
+    "index.html": "text/html; charset=utf-8",
+    "style.css": "text/css; charset=utf-8",
+    "app.js": "application/javascript; charset=utf-8",
+}
 
 
 def _format_live_response(live_res):
@@ -49,7 +56,33 @@ def _format_live_response(live_res):
 class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
-        if any(self.path.startswith(p) for p in ('/api/health', '/health', '/api/index.py', '/api')):
+        parsed = urlparse(self.path)
+        query = parse_qs(parsed.query)
+        asset = query.get("asset", [None])[0]
+        route = query.get("route", [None])[0]
+
+        if not asset:
+            if parsed.path in ("/", "/index.html"):
+                asset = "index.html"
+            elif parsed.path == "/style.css":
+                asset = "style.css"
+            elif parsed.path == "/app.js":
+                asset = "app.js"
+
+        if asset in PUBLIC_ASSETS:
+            asset_path = os.path.join(parent_dir, "public", asset)
+            if os.path.isfile(asset_path):
+                with open(asset_path, "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", PUBLIC_ASSETS[asset])
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "public, max-age=300")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+        if route == "health" or any(parsed.path.startswith(p) for p in ('/api/health', '/health', '/api/index.py', '/api')):
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
             self.send_header('Access-Control-Allow-Origin', '*')
@@ -60,8 +93,11 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        parsed = urlparse(self.path)
+        query = parse_qs(parsed.query)
+        route = query.get("route", [None])[0]
         # Vercel internal rewrites may forward requests with the destination path '/api/index.py'.
-        if any(p in self.path for p in ('/api/predict', '/predict', '/api/index.py')):
+        if route == "predict" or any(p in parsed.path for p in ('/api/predict', '/predict', '/api/index.py')):
             content_length = int(self.headers.get('Content-Length', 0))
             post_data = self.rfile.read(content_length)
 
