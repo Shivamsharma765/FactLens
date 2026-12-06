@@ -290,8 +290,9 @@ function initFactLens() {
     if (barReal) barReal.style.width = `${realPct}%`;
     if (barFake) barFake.style.width = `${fakePct}%`;
 
-    // Mode Panels
-    if (currentMode === 'live') {
+    // Mode Panels (respect server-returned mode when offline NLP falls back to live verification)
+    const effectiveMode = data.mode || currentMode;
+    if (effectiveMode === 'live') {
       if (liveArticlesPanel) liveArticlesPanel.classList.remove('hidden');
       if (nlpVocabPanel) nlpVocabPanel.classList.add('hidden');
 

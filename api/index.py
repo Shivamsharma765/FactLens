@@ -13,6 +13,39 @@ for p in [api_dir, parent_dir]:
 
 from live_verifier import verify_news_live
 
+
+def _format_live_response(live_res):
+    """Build a consistent JSON response payload from live_verifier results."""
+    conf_raw = float(live_res.get("confidence", 75.0)) / 100.0
+    verdict_str = live_res.get("verdict", "UNVERIFIED")
+
+    if "REAL" in verdict_str:
+        p_real = conf_raw
+        p_fake = max(1.0 - conf_raw, 0.02)
+    elif "FAKE" in verdict_str or "HOAX" in verdict_str:
+        p_fake = conf_raw
+        p_real = max(1.0 - conf_raw, 0.02)
+    elif "RUMOR" in verdict_str or "UNVERIFIED" in verdict_str:
+        p_fake = conf_raw
+        p_real = max(1.0 - conf_raw, 0.1)
+    else:
+        p_real = 0.50
+        p_fake = 0.50
+
+    return {
+        "mode": "live",
+        "verdict": verdict_str,
+        "badge": live_res.get("badge", "neutral"),
+        "confidence": conf_raw,
+        "headline": live_res.get("headline", ""),
+        "note": live_res.get("explanation", ""),
+        "articles": live_res.get("articles", []),
+        "debunked_by": live_res.get("debunked_by", ""),
+        "prob_real": p_real,
+        "prob_fake": p_fake,
+    }
+
+
 class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
@@ -27,7 +60,8 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
-        if '/api/predict' in self.path or '/predict' in self.path:
+        # Vercel internal rewrites may forward requests with the destination path '/api/index.py'.
+        if any(p in self.path for p in ('/api/predict', '/predict', '/api/index.py')):
             content_length = int(self.headers.get('Content-Length', 0))
             post_data = self.rfile.read(content_length)
 
@@ -42,37 +76,9 @@ class handler(BaseHTTPRequestHandler):
 
                 # Live Global Web Verification (Default & Highly Accurate)
                 if mode == 'live':
-                    live_res = verify_news_live(raw_text)
-                    conf_raw = float(live_res.get("confidence", 75.0)) / 100.0
-                    verdict_str = live_res.get("verdict", "UNVERIFIED")
-
-                    if "REAL" in verdict_str:
-                        p_real = conf_raw
-                        p_fake = max(1.0 - conf_raw, 0.02)
-                    elif "FAKE" in verdict_str or "HOAX" in verdict_str:
-                        p_fake = conf_raw
-                        p_real = max(1.0 - conf_raw, 0.02)
-                    elif "RUMOR" in verdict_str or "UNVERIFIED" in verdict_str:
-                        p_fake = conf_raw
-                        p_real = max(1.0 - conf_raw, 0.1)
-                    else:
-                        p_real = 0.50
-                        p_fake = 0.50
-
-                    response = {
-                        "mode": "live",
-                        "verdict": verdict_str,
-                        "badge": live_res.get("badge", "neutral"),
-                        "confidence": conf_raw,
-                        "headline": live_res.get("headline", ""),
-                        "note": live_res.get("explanation", ""),
-                        "articles": live_res.get("articles", []),
-                        "debunked_by": live_res.get("debunked_by", ""),
-                        "prob_real": p_real,
-                        "prob_fake": p_fake
-                    }
+                    response = _format_live_response(verify_news_live(raw_text))
                 else:
-                    # Offline NLP Fallback
+                    # Offline NLP Fallback (only if models.pkl + joblib are available)
                     try:
                         import joblib
                         cache_path = os.path.join(parent_dir, "models.pkl")
@@ -104,23 +110,9 @@ class handler(BaseHTTPRequestHandler):
                                 "total_words": len(raw_text.split())
                             }
                         else:
-                            live_res = verify_news_live(raw_text)
-                            response = {
-                                "mode": "live",
-                                "verdict": live_res.get("verdict", "UNVERIFIED"),
-                                "confidence": float(live_res.get("confidence", 75.0)) / 100.0,
-                                "note": live_res.get("explanation", ""),
-                                "articles": live_res.get("articles", [])
-                            }
+                            response = _format_live_response(verify_news_live(raw_text))
                     except Exception:
-                        live_res = verify_news_live(raw_text)
-                        response = {
-                            "mode": "live",
-                            "verdict": live_res.get("verdict", "UNVERIFIED"),
-                            "confidence": float(live_res.get("confidence", 75.0)) / 100.0,
-                            "note": live_res.get("explanation", ""),
-                            "articles": live_res.get("articles", [])
-                        }
+                        response = _format_live_response(verify_news_live(raw_text))
 
                 resp_bytes = json.dumps(response).encode('utf-8')
                 self.send_response(200)

@@ -1,0 +1,7 @@
+[project]
+name = "factlens"
+version = "1.0.0"
+description = "FactLens — AI News Credibility & Live Web Fact-Checker"
+requires-python = ">=3.11"
+# Vercel Serverless runs zero-dependency live verification; Render/Docker/Streamlit use requirements.txt.
+dependencies = []
