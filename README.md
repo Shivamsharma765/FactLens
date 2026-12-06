@@ -2,6 +2,8 @@
 
 A comprehensive Natural Language Processing (NLP) and Real-Time Web Intelligence platform that classifies news stories, verifies arbitrary global claims, and debunks misinformation using machine learning and live journalistic wires.
 
+🌐 **Live Demo:** [https://fact-lens-six.vercel.app](https://fact-lens-six.vercel.app)
+
 ---
 
 ## 📌 Dual Verification Engine
@@ -119,6 +121,11 @@ docker build -t factlens .
 docker run -p 5000:5000 factlens
 ```
 Access at `http://localhost:5000`.
+
+### 4. Deploy on Vercel (Live Demo)
+1. Import the `FactLens` repository on [Vercel](https://vercel.com/new) with default settings.
+2. Vercel uses `vercel.json`, `pyproject.toml`, and `api/index.py` for zero-dependency serverless live fact-checking.
+3. Live deployment: [https://fact-lens-six.vercel.app](https://fact-lens-six.vercel.app)
 
 ---
 
