@@ -70,17 +70,18 @@ class handler(BaseHTTPRequestHandler):
                 asset = "app.js"
 
         if asset in PUBLIC_ASSETS:
-            asset_path = os.path.join(parent_dir, "public", asset)
-            if os.path.isfile(asset_path):
-                with open(asset_path, "rb") as f:
-                    body = f.read()
-                self.send_response(200)
-                self.send_header("Content-Type", PUBLIC_ASSETS[asset])
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "public, max-age=300")
-                self.end_headers()
-                self.wfile.write(body)
-                return
+            for base_dir in (os.path.join(api_dir, "static"), os.path.join(parent_dir, "public")):
+                asset_path = os.path.join(base_dir, asset)
+                if os.path.isfile(asset_path):
+                    with open(asset_path, "rb") as f:
+                        body = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", PUBLIC_ASSETS[asset])
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "public, max-age=300")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
 
         if route == "health" or any(parsed.path.startswith(p) for p in ('/api/health', '/health', '/api/index.py', '/api')):
             self.send_response(200)
