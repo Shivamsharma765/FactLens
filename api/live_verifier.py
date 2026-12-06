@@ -23,7 +23,109 @@ DEATH_KEYWORDS = {
 FACT_CHECKERS = [
     'factcheck.org', 'snopes', 'politifact', 'afp fact check',
     'reuters fact check', 'ap fact check', 'full fact', 'boom live',
-    'alt news', 'lead stories', 'check your fact', 'politifact.com'
+    'alt news', 'lead stories', 'check your fact', 'politifact.com',
+    'dubawa'
+]
+
+QUERY_STOPWORDS = {
+    'a', 'an', 'the', 'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being',
+    'get', 'gets', 'getting', 'got', 'have', 'has', 'had', 'having',
+    'do', 'does', 'did', 'doing', 'will', 'would', 'could', 'should', 'may', 'might', 'can',
+    'to', 'of', 'in', 'on', 'at', 'by', 'for', 'with', 'from', 'into', 'about', 'over',
+    'after', 'before', 'between', 'during', 'under', 'through', 'against',
+    'that', 'this', 'these', 'those', 'it', 'its', 'he', 'she', 'they', 'his', 'her', 'their',
+    'and', 'or', 'but', 'as', 'if', 'so', 'than', 'too', 'very', 'just', 'now', 'only', 'also',
+    'all', 'any', 'some', 'more', 'most', 'such', 'who', 'what', 'when', 'where', 'why', 'how',
+    'not', 'no', 'yes', 'really', 'actually', 'today', 'yesterday', 'tomorrow', 'soon', 'latest',
+    'breaking', 'news', 'report', 'reports', 'reported', 'reportedly', 'allegedly', 'rumor',
+    'rumour', 'rumored', 'rumoured', 'claim', 'claims', 'claimed'
+}
+
+IRREGULAR_STEMS = {
+    'won': 'win',
+    'winning': 'win',
+    'bought': 'buy',
+    'buying': 'buy',
+    'sold': 'sell',
+    'selling': 'sell',
+    'married': 'marri',
+    'marrying': 'marri',
+    'marry': 'marri',
+    'marriage': 'marri',
+    'divorced': 'divorc',
+    'divorce': 'divorc',
+    'divorcing': 'divorc',
+    'retired': 'retir',
+    'retire': 'retir',
+    'retires': 'retir',
+    'retiring': 'retir',
+    'retirement': 'retir',
+    'discovered': 'discover',
+    'discovers': 'discover',
+    'discovering': 'discover',
+    'discovery': 'discover',
+    'endorsed': 'endors',
+    'endorses': 'endors',
+    'endorse': 'endors',
+    'endorsing': 'endors',
+    'died': 'die',
+    'dying': 'die',
+    'left': 'leave',
+    'lost': 'lose',
+    'found': 'find',
+    'made': 'make',
+    'said': 'say',
+    'banned': 'ban',
+    'banning': 'ban',
+    'fired': 'fire',
+    'firing': 'fire',
+    'resigned': 'resign',
+    'resigning': 'resign',
+    'arrested': 'arrest',
+    'arresting': 'arrest',
+    'engaged': 'engag',
+    'engagement': 'engag',
+    'elected': 'elect',
+    'sued': 'sue',
+    'suing': 'sue',
+}
+
+# Critical event/action predicates: if present in the claim, a corroborating headline
+# must also mention the predicate (or a close journalistic equivalent), not just the person's name.
+CLAIM_PREDICATE_FAMILIES = {
+    'divorc': {'divorc', 'split', 'separat'},
+    'marri': {'marri', 'wed', 'wedding'},
+    'engag': {'engag'},
+    'pregnant': {'pregnant', 'pregnanc', 'expecting'},
+    'arrest': {'arrest', 'detain', 'custody', 'jail'},
+    'jail': {'jail', 'prison', 'arrest', 'convict'},
+    'ban': {'ban', 'suspend'},
+    'suspend': {'suspend', 'ban'},
+    'resign': {'resign', 'step down', 'quit'},
+    'retir': {'retir', 'quit'},
+    'fire': {'fire', 'sack', 'dismiss', 'oust'},
+    'buy': {'buy', 'acquir', 'purchas'},
+    'sell': {'sell', 'sold'},
+    'sue': {'sue', 'lawsuit'},
+    'endors': {'endors', 'back'},
+    'elect': {'elect', 'win'},
+    'win': {'win', 'clinch', 'beat', 'victory', 'champ'},
+    'attack': {'attack', 'strike', 'assault'},
+    'crash': {'crash'},
+    'hack': {'hack', 'breach'},
+    'leak': {'leak'},
+    'discover': {'discover', 'confirm', 'find', 'detect'},
+    'cancel': {'cancel', 'call off'},
+    'bankrupt': {'bankrupt', 'insolven'},
+}
+
+NON_CORROBORATING_PATTERNS = [
+    r'\?',
+    r"\b(?:not|no|never|won't|wouldn't|shouldn't|couldn't|didn't|doesn't|isn't|aren't|hasn't|haven't)\b",
+    r'\b(?:denies|denied|deny|refutes|refuted|dismisses|dismissed|rubbishes|clarifies|clarified)\b',
+    r'\b(?:fake|hoax|rumor|rumour|rumors|rumours|false|untrue|baseless|myth|conspiracy|unfounded|misleading)\b',
+    r'\b(?:satire|parody|joke|jokes|joked|joking|prank|spoof)\b',
+    r'\b(?:could|would|should)\b',
 ]
 
 HOAX_TERMS = [
@@ -131,6 +233,87 @@ def is_genuine_obituary(art_title, entity_tokens):
         r'\b(?:veteran|legendary|iconic|actor|tycoon|queen|leader|former|businessman|industrialist)?\s*' + entity_pat + r'\s+(?:dies|has died|passes away|passed away)\b'
     ]
     return any(re.search(pat, t) for pat in subject_patterns)
+
+
+def _stem_token(tok):
+    """Lightweight normalizer for verb/noun inflections without external NLP packages."""
+    tok = tok.lower()
+    if tok in IRREGULAR_STEMS:
+        return IRREGULAR_STEMS[tok]
+    if len(tok) > 5 and tok.endswith('ies'):
+        return tok[:-3] + 'y'
+    for suffix in ('ing', 'ed', 'es'):
+        if len(tok) > len(suffix) + 3 and tok.endswith(suffix):
+            return tok[:-len(suffix)]
+    if len(tok) > 4 and tok.endswith('s') and not tok.endswith('ss'):
+        return tok[:-1]
+    return tok
+
+
+def _strip_source_suffix(title):
+    """Remove trailing ' - Publisher Name' appended by Google News RSS."""
+    return title.rsplit(' - ', 1)[0] if ' - ' in title else title
+
+
+def _extract_query_keywords(query_text):
+    """Extract ordered unique meaningful keywords (excluding filler stopwords)."""
+    raw_tokens = re.findall(r'[a-z0-9]+', query_text.lower())
+    keywords = []
+    seen = set()
+    for tok in raw_tokens:
+        if len(tok) < 2 or tok in QUERY_STOPWORDS:
+            continue
+        if tok not in seen:
+            seen.add(tok)
+            keywords.append(tok)
+    if not keywords:
+        keywords = [t for t in raw_tokens if len(t) > 1]
+    return keywords
+
+
+def _evaluate_headline_relevance(headline_body, query_keywords):
+    """
+    Check whether a headline genuinely corroborates the claim.
+    Returns (is_corroborating, match_count, coverage_ratio).
+    """
+    t_low = headline_body.lower()
+    if any(re.search(pat, t_low) for pat in NON_CORROBORATING_PATTERNS):
+        return False, 0, 0.0
+
+    title_words = re.findall(r'[a-z0-9]+', t_low)
+    title_word_set = set(title_words)
+    title_stems = {_stem_token(w) for w in title_words}
+
+    match_count = 0
+    for kw in query_keywords:
+        kw_stem = _stem_token(kw)
+        synonyms = CLAIM_PREDICATE_FAMILIES.get(kw_stem)
+
+        matched = kw in title_word_set or kw_stem in title_stems
+        if not matched and synonyms:
+            matched = any(
+                (syn in t_low if ' ' in syn else (syn in title_stems or any(tw.startswith(syn) for tw in title_words)))
+                for syn in synonyms
+            )
+
+        # Require every critical event/action predicate in the claim to appear in the headline
+        if synonyms and not matched:
+            return False, 0, 0.0
+
+        if matched:
+            match_count += 1
+
+    total = max(len(query_keywords), 1)
+    coverage_ratio = match_count / total
+
+    if total <= 4:
+        is_relevant = (match_count == total)
+    elif total == 5:
+        is_relevant = (match_count >= 3 and coverage_ratio >= 0.60)
+    else:
+        is_relevant = (match_count >= 4 and coverage_ratio >= 0.50)
+
+    return is_relevant, match_count, coverage_ratio
 
 
 def verify_news_live(query_text):
@@ -257,17 +440,24 @@ def verify_news_live(query_text):
         }
 
     # 3. Generic Claims Engine (Science, Politics, World News)
-    # Check for recognized fact-checkers & debunking
+    query_keywords = _extract_query_keywords(query_clean)
+
+    # Check for recognized fact-checkers & debunking about this claim
     debunk_matches = []
     for art in primary_articles:
-        t_low = art['title'].lower()
+        t_low = _strip_source_suffix(art['title']).lower()
         s_low = art['source'].lower()
-        if any(fc in s_low or fc in t_low for fc in FACT_CHECKERS) or any(
+        is_debunk = any(fc in s_low or fc in t_low for fc in FACT_CHECKERS) or any(
             dt in t_low for dt in [
                 'fact check', 'fact-check', 'debunk', 'debunks', 'hoax',
                 'false claim', 'fake news', 'myth', 'conspiracy', 'falsely claims'
             ]
-        ):
+        )
+        if not is_debunk:
+            continue
+        title_stems = {_stem_token(w) for w in re.findall(r'[a-z0-9]+', t_low)}
+        overlap = sum(1 for kw in query_keywords if _stem_token(kw) in title_stems)
+        if overlap >= min(2, len(query_keywords)):
             debunk_matches.append(art)
 
     if debunk_matches:
@@ -283,16 +473,11 @@ def verify_news_live(query_text):
         }
 
     # Relevancy and Corroboration Check
-    words = [w.lower() for w in re.sub(r'[^\w\s]', '', query_clean).split() if len(w) > 2]
     relevant_articles = []
     for art in primary_articles:
-        # Ignore questioning headlines
-        if '?' in art['title']:
-            continue
-        t_low = art['title'].lower()
-        match_count = sum(1 for w in words if w in t_low)
-        coverage_ratio = match_count / max(len(words), 1)
-        if coverage_ratio >= 0.35:
+        headline_body = _strip_source_suffix(art['title'])
+        is_relevant, _, _ = _evaluate_headline_relevance(headline_body, query_keywords)
+        if is_relevant:
             relevant_articles.append(art)
 
     trusted_matches = [a for a in relevant_articles if any(ts in a['source'].lower() for ts in TRUSTED_SOURCES)]
@@ -309,11 +494,24 @@ def verify_news_live(query_text):
             "articles": relevant_articles[:5]
         }
     else:
+        # Only attach context articles that discuss both the subject and claim (e.g. denials or questions),
+        # rather than unrelated headlines that happen to share a single name or generic noun.
+        context_articles = []
+        min_context = max(2, len(query_keywords) - 1)
+        predicate_kws = [kw for kw in query_keywords if _stem_token(kw) in CLAIM_PREDICATE_FAMILIES]
+        for art in primary_articles:
+            t_low = _strip_source_suffix(art['title']).lower()
+            title_stems = {_stem_token(w) for w in re.findall(r'[a-z0-9]+', t_low)}
+            overlap = sum(1 for kw in query_keywords if _stem_token(kw) in title_stems)
+            has_predicates = all(_stem_token(pk) in title_stems for pk in predicate_kws)
+            if has_predicates and ((len(query_keywords) <= 4 and overlap >= min_context) or (len(query_keywords) > 4 and overlap >= 3)):
+                context_articles.append(art)
+
         return {
             "verdict": "UNVERIFIED / PROBABLE RUMOR",
             "confidence": 80.0,
             "badge": "warning",
             "headline": "No Matching Media Reports Found",
             "explanation": "No mainstream news agency has confirmed this specific claim or event. Likely an unverified viral claim.",
-            "articles": primary_articles[:3]
+            "articles": context_articles[:3]
         }
